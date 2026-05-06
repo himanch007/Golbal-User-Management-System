@@ -6,7 +6,7 @@ class CreateRoleRequestFormat(BaseModel):
     key: str = Field(..., description='Stable machine key for the role, such as head_advocate')
     permissions: list[str] = Field(
         default=[],
-        description='Permission keys for this role. Built-in defaults are merged automatically for known system roles.'
+        description='Permission keys for this role. All keys must already exist in the Permission table.'
     )
     organization_id: str | None = Field(
         default=None,

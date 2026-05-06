@@ -5,7 +5,7 @@ FastAPI backend for user authentication, role-based access control, and multi-fi
 ## Requirements
 
 - Python 3.12+ recommended
-- MongoDB running locally or a MongoDB Atlas connection
+- PostgreSQL running locally or via Docker
 
 ## Installation
 
@@ -35,32 +35,32 @@ pip install -r requirements.txt
 
 Create a `.env` file in the project root.
 
-### Required for local MongoDB
+### Required for local PostgreSQL
 
 ```env
-MONGO_HOST=127.0.0.1
-MONGO_PORT=27017
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=Global_Authentication
 SECRET_KEY=your-strong-secret-key
 DOCS_URL=/docs
 ```
 
-### Optional for MongoDB Atlas
+### Optional alternative
 
-If you want to use MongoDB Atlas instead of local MongoDB, set these values:
+You can also provide a full SQLAlchemy database URL directly:
 
 ```env
-MONGO_USERNAME=your_username
-MONGO_PASSWORD=your_password
-MONGO_CLUSTER=your_cluster.mongodb.net
-MONGO_CLUSTER_DB=your_database_name
+DATABASE_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:5432/Global_Authentication
 SECRET_KEY=your-strong-secret-key
 DOCS_URL=/docs
 ```
 
 Notes:
 
-- If `MONGO_USERNAME` and `MONGO_PASSWORD` are set, the app will build the Atlas connection string.
-- Otherwise it will use `MONGO_HOST:MONGO_PORT`.
+- If `DATABASE_URL` is set, it takes precedence.
+- Otherwise the app builds a PostgreSQL connection string from the `POSTGRES_*` variables.
 - `SECRET_KEY` is used for JWT token signing.
 - `DOCS_URL` controls the Swagger docs path.
 
@@ -82,6 +82,28 @@ Default local URLs:
 
 - API: `http://127.0.0.1:8000`
 - Swagger: `http://127.0.0.1:8000/docs`
+
+## Database Migrations
+
+Schema changes are managed with Alembic.
+
+Run the current migrations:
+
+```powershell
+.\venv\Scripts\alembic.exe upgrade head
+```
+
+Create a new migration after model changes:
+
+```powershell
+.\venv\Scripts\alembic.exe revision --autogenerate -m "describe change"
+```
+
+Notes:
+
+- Install Alembic in the environment before using these commands if it is not already available.
+- Run migrations before starting the app against a fresh database.
+- The application no longer creates tables automatically on startup.
 
 ## First-Time Setup
 
@@ -135,9 +157,11 @@ These defaults are defined in [roles/utils/system_roles.py](roles/utils/system_r
 - `users/` - user models, controllers, validators, token/password utilities
 - `roles/` - role models, controllers, validators, built-in permission templates
 - `setup/` - first-time bootstrap flow
+- `alembic/` - migration environment and revision files
 
 ## Notes
 
 - Public registration currently creates users without roles.
 - Role creation and role assignment are protected by permissions.
 - Cross-firm isolation helpers exist, but full firm/resource isolation should be enforced in all future firm, case, and document endpoints.
+- The app now uses PostgreSQL through SQLAlchemy ORM only; there are no raw SQL queries in the codebase.

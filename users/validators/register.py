@@ -6,7 +6,7 @@ class RegisterRequestFormat(BaseModel):
     email: EmailStr = Field(..., description='User email address')
     password: str = Field(..., description='Password for the new account')
     reenteredPassword: str = Field(..., description='Repeated password for confirmation')
-    role_ids: list[str] = Field(
+    role_ids: list[int] = Field(
         default=[],
         description='Reserved for internal use. Public registration must keep this empty.'
     )

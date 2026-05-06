@@ -2,9 +2,9 @@ from pydantic import BaseModel, Field, validator
 
 
 class AssignRolesRequestFormat(BaseModel):
-    role_ids: list[str] = Field(
+    role_ids: list[int] = Field(
         ...,
-        description='List of role document IDs to assign to the user'
+        description='List of role IDs to assign to the user'
     )
 
     @validator('role_ids')
@@ -16,6 +16,6 @@ class AssignRolesRequestFormat(BaseModel):
     class Config:
         json_schema_extra = {
             'example': {
-                'role_ids': ['680000000000000000000001']
+                'role_ids': [1, 2]
             }
         }

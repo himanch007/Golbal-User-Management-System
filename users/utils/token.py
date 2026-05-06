@@ -1,4 +1,6 @@
-import jwt, datetime
+from datetime import datetime, timedelta, timezone
+
+import jwt
 from core.settings import SECRET_KEY
 from roles.models.role import Role
 
@@ -17,19 +19,19 @@ async def get_access_token_payload(user):
     permissions = sorted(set(permissions))
     role_keys = [role.get('key') for role in roles]
     payload = {
-        'id': str(user['_id']),
+        'id': user['_id'],
         'role_ids': role_ids,
         'roles': role_keys,
         'permissions': permissions,
-        'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=300),
-        'iat': datetime.datetime.utcnow()
+        'exp': datetime.now(timezone.utc) + timedelta(minutes=300),
+        'iat': datetime.now(timezone.utc)
     }
     token = jwt.encode(payload, SECRET_KEY)
 
     return {
         'token': token,
         'user': {
-            'id': str(user['_id']),
+            'id': user['_id'],
             'name': user.get('name'),
             'email': user.get('email'),
             'organization_id': user.get('organization_id'),

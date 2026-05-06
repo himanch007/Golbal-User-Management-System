@@ -1,10 +1,8 @@
-import datetime
-
 from fastapi import APIRouter, Request
 
-from middleware.http_error import Conflict
+from core.dependencies.authorization import require_same_organization
+from middleware.http_error import Conflict, Unprocessable
 from roles.models.role import Role
-from roles.utils.system_roles import merge_role_permissions
 from roles.validators.create_role import CreateRoleRequestFormat
 
 router = APIRouter()
@@ -15,6 +13,13 @@ async def create_role(request: Request, request_body: CreateRoleRequestFormat):
     request_data = request_body.dict()
     organization_id = request_data.get('organization_id')
 
+    if 'super_admin' not in request.user_data.get('roles', []):
+        user_organization_id = request.user_data.get('organization_id')
+        if organization_id is not None:
+            require_same_organization(organization_id, request)
+        request_data['organization_id'] = user_organization_id
+        organization_id = user_organization_id
+
     existing_role = await Role.Model.objects.find_role(
         key=request_data['key'],
         organization_id=organization_id
@@ -23,22 +28,24 @@ async def create_role(request: Request, request_body: CreateRoleRequestFormat):
     if existing_role:
         raise Conflict(message='Role already exists')
 
-    request_data['permissions'] = merge_role_permissions(
-        request_data['key'],
-        request_data.get('permissions')
-    )
+    requested_permissions = request_data.get('permissions', [])
+    available_permissions = await Role.Model.objects.get_permissions_by_keys(requested_permissions)
+    available_permission_keys = {permission['key'] for permission in available_permissions}
+    missing_permissions = sorted(set(requested_permissions) - available_permission_keys)
+    if missing_permissions:
+        raise Unprocessable(
+            message=f"Invalid permissions: {', '.join(missing_permissions)}. Create them first in Permission table."
+        )
 
-    request_data['metadata'] = {
-        'createdOn': datetime.datetime.now(),
-        'createdBy': str(request.user_data['_id'])
-    }
+    request_data['created_by'] = str(request.user_data['_id'])
+    request_data['modified_by'] = str(request.user_data['_id'])
 
     role = await Role.Model.objects.create_role(request_data)
 
     return {
         'message': 'role has been created',
         'role': {
-            'id': str(role['_id']),
+            'id': role['_id'],
             'name': role['name'],
             'key': role['key'],
             'permissions': role['permissions'],

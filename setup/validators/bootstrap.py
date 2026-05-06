@@ -18,7 +18,7 @@ class BootstrapRequestFormat(BaseModel):
     role_key: str = Field(..., description='Machine key of the initial role, such as super_admin')
     permissions: list[str] = Field(
         default=[],
-        description='Additional permissions to merge with any built-in defaults for the selected role'
+        description='Permission keys for the initial role. All keys must already exist in the Permission table.'
     )
 
     @validator('name', 'password', 'reenteredPassword', 'role_name', 'role_key')

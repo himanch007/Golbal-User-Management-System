@@ -1,10 +1,7 @@
-import datetime
-
 from fastapi import APIRouter
 
 from middleware.http_error import Conflict, Unprocessable
 from roles.models.role import Role
-from roles.utils.system_roles import merge_role_permissions
 from setup.validators.bootstrap import BootstrapRequestFormat
 from users.models.user import User
 from users.utils.password import get_password_hash
@@ -26,25 +23,26 @@ async def bootstrap(request_body: BootstrapRequestFormat):
     if request_data['password'] != request_data['reenteredPassword']:
         raise Unprocessable("Passwords don't match")
 
-    merged_permissions = merge_role_permissions(
-        request_data['role_key'],
-        request_data.get('permissions')
-    )
-
-    if not merged_permissions:
+    requested_permissions = request_data.get('permissions', [])
+    if not requested_permissions:
         raise Unprocessable(message='Permissions are required for this role')
+    available_permissions = await Role.Model.objects.get_permissions_by_keys(requested_permissions)
+    available_permission_keys = {permission['key'] for permission in available_permissions}
+    missing_permissions = sorted(set(requested_permissions) - available_permission_keys)
+    if missing_permissions:
+        raise Unprocessable(
+            message=f"Invalid permissions: {', '.join(missing_permissions)}. Create them first in Permission table."
+        )
 
     role_data = {
         'name': request_data['role_name'],
         'key': request_data['role_key'],
-        'permissions': merged_permissions,
+        'permissions': requested_permissions,
         'organization_id': request_data.get('organization_id'),
         'domain': request_data.get('domain'),
         'is_system': True,
-        'metadata': {
-            'createdOn': datetime.datetime.now(),
-            'createdBy': 'bootstrap'
-        }
+        'created_by': 'bootstrap',
+        'modified_by': 'bootstrap'
     }
 
     role = await Role.Model.objects.create_role(role_data)
@@ -55,8 +53,10 @@ async def bootstrap(request_body: BootstrapRequestFormat):
         'email': request_data['email'],
         'password': hashed_password,
         'organization_id': request_data.get('organization_id'),
-        'role_ids': [str(role['_id'])],
-        'is_active': True
+        'role_ids': [role['_id']],
+        'is_active': True,
+        'created_by': 'bootstrap',
+        'modified_by': 'bootstrap'
     }
 
     user = await User.Model.objects.add_user(user_data)

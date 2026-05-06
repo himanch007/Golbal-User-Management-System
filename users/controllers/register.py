@@ -25,6 +25,8 @@ async def register(request_body: RegisterRequestFormat):
     request_data.pop('reenteredPassword')
 
     request_data['password'] = await get_password_hash(request_data['password'])
+    request_data['created_by'] = request_data['email']
+    request_data['modified_by'] = request_data['email']
     await User.Model.objects.add_user(request_data)
 
     return {'message': 'user has been created'}
